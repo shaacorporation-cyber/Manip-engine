@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Low-Cap Manipulation Scanner — Binance Futures</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+:root{--bg:#060810;--s1:#0b0f1a;--s2:#101520;--s3:#151c2a;--bd:#1a2535;--bd2:#202d3f;--ac:#00c8ff;--gr:#00d68f;--rd:#ff3d5a;--yw:#ffb300;--or:#ff6b35;--pu:#a78bfa;--tx:#dce8f0;--mu:#607a8e;--dm:#243040;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--tx);font-family:'Space Grotesk',sans-serif;min-height:100vh;}
+::-webkit-scrollbar{width:5px;height:5px;}::-webkit-scrollbar-track{background:var(--s1);}::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:3px;}
+header{background:var(--s1);border-bottom:1px solid var(--bd);padding:11px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.logo{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;}.logo .v{color:var(--ac);}
+.ld{width:7px;height:7px;border-radius:50%;background:var(--gr);box-shadow:0 0 8px var(--gr);animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.hdr-r{display:flex;align-items:center;gap:10px;}
+.tbox{background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:4px 12px;text-align:center;min-width:80px;}
+.tl{font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:.6px;}
+.tv{font-size:18px;font-weight:700;color:var(--pu);font-family:'JetBrains Mono',monospace;}
+.btn{background:var(--ac);color:#000;border:none;border-radius:8px;padding:7px 15px;font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:5px;}
+.btn:hover{opacity:.82;}.btn:disabled{opacity:.35;cursor:not-allowed;}
+.btn.spin svg{animation:rot .8s linear infinite;}
+.btn-g{background:var(--s2);color:var(--tx);border:1px solid var(--bd);}
+.btn-g:hover{background:var(--s3);}
+@keyframes rot{to{transform:rotate(360deg)}}
+.ts{font-size:10px;color:var(--dm);font-family:'JetBrains Mono',monospace;}
+
+/* CONNECTION STATUS BANNER */
+.conn-banner{display:none;background:rgba(255,179,0,.08);border-bottom:1px solid rgba(255,179,0,.25);padding:10px 20px;font-size:12px;color:var(--yw);align-items:center;gap:10px;}
+.conn-banner.show{display:flex;}
+.conn-banner a{color:var(--ac);cursor:pointer;text-decoration:underline;}
+
+/* STATS */
+.stats-bar{display:flex;gap:8px;padding:11px 20px;background:var(--s1);border-bottom:1px solid var(--bd);overflow-x:auto;}
+.sc{background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:8px 14px;display:flex;flex-direction:column;align-items:center;min-width:100px;flex-shrink:0;}
+.sc-l{font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:.6px;}
+.sc-v{font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;margin-top:2px;}
+
+/* PROGRESS */
+.prog-wrap{padding:12px 20px;display:none;}
+.prog-wrap.show{display:block;}
+.prog-msg{font-size:12px;color:var(--mu);margin-bottom:7px;}
+.prog-track{height:4px;background:var(--bd);border-radius:2px;overflow:hidden;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--ac),var(--pu));border-radius:2px;transition:width .3s;}
+
+/* ALERTS */
+.alerts-wrap{padding:0 20px;display:flex;flex-direction:column;gap:6px;margin-top:12px;}
+.ab{border-radius:8px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;}
+.ab-ha{background:rgba(0,200,255,.08);border:1px solid rgba(0,200,255,.3);}
+.ab-lt{background:rgba(255,179,0,.08);border:1px solid rgba(255,179,0,.3);}
+.ab-ss{background:rgba(0,214,143,.08);border:1px solid rgba(0,214,143,.3);}
+.ab-ls{background:rgba(255,61,90,.08);border:1px solid rgba(255,61,90,.3);}
+.ab-ttl{font-weight:700;}
+.ab-syms{font-family:'JetBrains Mono',monospace;color:var(--mu);font-size:11px;}
+
+/* FILTERS */
+.filter-bar{display:flex;align-items:center;gap:8px;padding:10px 20px;flex-wrap:wrap;border-bottom:1px solid var(--bd);}
+.fl{font-size:11px;color:var(--mu);font-weight:600;}
+.fb{padding:5px 11px;border-radius:20px;border:1px solid var(--bd);background:transparent;color:var(--mu);font-size:11px;font-weight:600;cursor:pointer;transition:.2s;font-family:'Space Grotesk',sans-serif;}
+.fb.active{background:var(--s2);color:var(--tx);border-color:var(--ac);}
+.fsep{width:1px;height:18px;background:var(--bd);margin:0 2px;}
+.sinp{background:var(--s2);border:1px solid var(--bd);border-radius:8px;color:var(--tx);font-family:'JetBrains Mono',monospace;font-size:12px;padding:6px 12px;outline:none;width:130px;}
+.sinp:focus{border-color:var(--ac);}
+.sinp::placeholder{color:var(--mu);}
+
+main{padding:14px 20px;}
+.tw{background:var(--s1);border:1px solid var(--bd);border-radius:10px;overflow:auto;max-height:calc(100vh - 310px);}
+table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'JetBrains Mono',monospace;white-space:nowrap;}
+thead th{position:sticky;top:0;background:var(--s2);color:var(--mu);font-family:'Space Grotesk',sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.5px;text-align:left;padding:9px 10px;border-bottom:1px solid var(--bd);cursor:pointer;user-select:none;}
+thead th:hover{color:var(--tx);}thead th.sorted{color:var(--ac);}
+tbody td{padding:8px 10px;border-bottom:1px solid var(--bd);}
+tbody tr:hover{background:var(--s2);}
+.sym-col{font-weight:700;font-family:'Space Grotesk',sans-serif;color:var(--ac);cursor:pointer;}
+.sym-col:hover{text-decoration:underline;}
+.up{color:var(--gr);}.dn{color:var(--rd);}.nu{color:var(--mu);}
+.fp{color:var(--rd);}.fn{color:var(--gr);}.fne{color:var(--mu);}
+
+.db{font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;letter-spacing:.4px;font-family:'Space Grotesk',sans-serif;}
+.dls{background:rgba(255,61,90,.12);color:var(--rd);border:1px solid rgba(255,61,90,.3);}
+.dss{background:rgba(0,214,143,.12);color:var(--gr);border:1px solid rgba(0,214,143,.3);}
+.dac{background:rgba(0,200,255,.1);color:var(--ac);border:1px solid rgba(0,200,255,.25);}
+.ddi{background:rgba(255,107,53,.1);color:var(--or);border:1px solid rgba(255,107,53,.25);}
+.dne{background:rgba(100,120,140,.08);color:var(--mu);border:1px solid rgba(100,120,140,.2);}
+
+.sb-w{display:flex;align-items:center;gap:5px;}
+.sb{width:52px;height:5px;background:var(--bd);border-radius:3px;overflow:hidden;}
+.sf{height:100%;border-radius:3px;}
+.sfh{background:var(--rd);}.sfm{background:var(--yw);}.sfl{background:var(--gr);}
+
+.ob{font-size:9px;padding:2px 6px;border-radius:3px;border:1px solid;}
+.oe{color:var(--rd);border-color:rgba(255,61,90,.3);background:rgba(255,61,90,.06);}
+.od{color:var(--or);border-color:rgba(255,107,53,.3);background:rgba(255,107,53,.06);}
+.oel{color:var(--yw);border-color:rgba(255,179,0,.3);background:rgba(255,179,0,.06);}
+.on{color:var(--mu);border-color:rgba(100,120,140,.2);background:transparent;}
+
+.fr{display:flex;gap:3px;flex-wrap:wrap;}
+.fl2{font-size:8px;padding:1px 5px;border-radius:3px;border:1px solid;font-family:'Space Grotesk',sans-serif;font-weight:600;}
+.foi{color:var(--pu);border-color:rgba(167,139,250,.3);background:rgba(167,139,250,.06);}
+.fcvd{color:var(--ac);border-color:rgba(0,200,255,.3);background:rgba(0,200,255,.06);}
+.ffu{color:var(--yw);border-color:rgba(255,179,0,.3);background:rgba(255,179,0,.06);}
+.flq{color:var(--rd);border-color:rgba(255,61,90,.3);background:rgba(255,61,90,.06);}
+.fac{color:var(--gr);border-color:rgba(0,214,143,.3);background:rgba(0,214,143,.06);}
+
+.empty-st{text-align:center;padding:50px;color:var(--mu);}
+.empty-st .ic{font-size:36px;margin-bottom:12px;}
+.empty-st .mg{font-size:13px;}.empty-st .sb2{font-size:11px;color:var(--dm);margin-top:6px;}
+
+.toast{position:fixed;bottom:18px;right:18px;background:var(--s2);border:1px solid var(--bd);border-radius:9px;padding:9px 15px;font-size:12px;display:flex;align-items:center;gap:6px;transform:translateY(70px);opacity:0;transition:.3s;z-index:999;}
+.toast.show{transform:translateY(0);opacity:1;}
+
+.dp{position:fixed;right:0;top:0;bottom:0;width:400px;background:var(--s1);border-left:1px solid var(--bd);z-index:200;transform:translateX(100%);transition:transform .25s;overflow-y:auto;padding:18px;}
+.dp.show{transform:translateX(0);}
+.dpc{position:absolute;top:14px;right:14px;background:var(--s2);border:1px solid var(--bd);border-radius:6px;color:var(--mu);width:28px;height:28px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;}
+.dps{margin-bottom:16px;}
+.dpt{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.6px;margin-bottom:9px;display:flex;align-items:center;gap:6px;}
+.dpt::before{content:'';width:3px;height:13px;background:var(--ac);border-radius:2px;}
+.dpr{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd);font-size:12px;}
+.dpr:last-child{border-bottom:none;}
+.dpl{color:var(--mu);}.dpv{font-family:'JetBrains Mono',monospace;font-weight:600;}
+.dpfl{font-size:11px;color:var(--mu);padding:5px 8px;background:rgba(0,0,0,.25);border-radius:5px;border-left:2px solid var(--ac);margin-bottom:4px;}
+
+@media(max-width:900px){.dp{width:100%;}}
+</style>
+</head>
+<body>
+
+<div class="conn-banner" id="connBanner">
+  ⚠ <strong>Cannot connect to Binance API.</strong> &nbsp;
+  This tool must be opened as a local HTML file in your browser (not inside Claude.ai).
+  &nbsp;<span>Download the file → open in Chrome/Firefox → it will work directly.</span>
+  &nbsp;<a onclick="retryConn()">Retry connection</a>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span></div>
+
+<div class="dp" id="dp">
+  <button class="dpc" onclick="closeDP()">×</button>
+  <div id="dpContent"></div>
+</div>
+
+<header>
+  <div class="logo"><div class="ld"></div>Low-Cap <span class="v">Manipulation Scanner</span></div>
+  <div class="hdr-r">
+    <div class="tbox"><div class="tl">Next Scan</div><div class="tv" id="tv">60:00</div></div>
+    <button class="btn" id="scanBtn" onclick="manualScan()">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      Scan Now
+    </button>
+    <div class="ts">Updated: <span id="tsv">—</span></div>
+  </div>
+</header>
+
+<div class="stats-bar">
+  <div class="sc"><div class="sc-l">Scanned</div><div class="sc-v" style="color:var(--ac)" id="stSc">—</div></div>
+  <div class="sc"><div class="sc-l">Score ≥75</div><div class="sc-v" style="color:var(--rd)" id="stH">—</div></div>
+  <div class="sc"><div class="sc-l">Long Squeeze</div><div class="sc-v" style="color:var(--rd)" id="stLS">—</div></div>
+  <div class="sc"><div class="sc-l">Short Squeeze</div><div class="sc-v" style="color:var(--gr)" id="stSS">—</div></div>
+  <div class="sc"><div class="sc-l">Accumulation</div><div class="sc-v" style="color:var(--ac)" id="stAC">—</div></div>
+  <div class="sc"><div class="sc-l">Distribution</div><div class="sc-v" style="color:var(--or)" id="stDI">—</div></div>
+  <div class="sc"><div class="sc-l">Hidden Accum</div><div class="sc-v" style="color:var(--pu)" id="stHA">—</div></div>
+</div>
+
+<div class="prog-wrap" id="pw">
+  <div class="prog-msg" id="pm">Initializing...</div>
+  <div class="prog-track"><div class="prog-fill" id="pf" style="width:0%"></div></div>
+</div>
+
+<div class="alerts-wrap" id="aw"></div>
+
+<div class="filter-bar">
+  <span class="fl">Direction:</span>
+  <button class="fb active" onclick="filt('dir','all',this)">All</button>
+  <button class="fb" onclick="filt('dir','LONG_SQUEEZE',this)">🔴 Long Squeeze</button>
+  <button class="fb" onclick="filt('dir','SHORT_SQUEEZE',this)">🟢 Short Squeeze</button>
+  <button class="fb" onclick="filt('dir','ACCUMULATION',this)">🔵 Accumulation</button>
+  <button class="fb" onclick="filt('dir','DISTRIBUTION',this)">🟠 Distribution</button>
+  <div class="fsep"></div>
+  <span class="fl">Alert:</span>
+  <button class="fb" onclick="filt('alert','hidden_accum',this)">💎 Hidden Accum</button>
+  <button class="fb" onclick="filt('alert','long_trap',this)">⚠ Long Trap</button>
+  <button class="fb" onclick="filt('alert','short_trap',this)">⚡ Short Trap</button>
+  <div class="fsep"></div>
+  <input class="sinp" id="si" placeholder="Search symbol..." oninput="renderTable()">
+</div>
+
+<main>
+  <div class="tw">
+    <table>
+      <thead><tr>
+        <th style="width:28px">#</th>
+        <th onclick="so('sym')">Symbol</th>
+        <th onclick="so('price')">Price</th>
+        <th onclick="so('oi')">OI</th>
+        <th onclick="so('oimcap')">OI/MCAP</th>
+        <th onclick="so('oi5m')">OI 5m%</th>
+        <th onclick="so('oi15m')">OI 15m%</th>
+        <th onclick="so('oi1h')">OI 1h%</th>
+        <th onclick="so('oi7d')">OI 7D%</th>
+        <th onclick="so('oi14d')">OI 14D%</th>
+        <th onclick="so('px7d')">Px 7D%</th>
+        <th onclick="so('funding')">Funding</th>
+        <th onclick="so('ls')">L/S</th>
+        <th onclick="so('cvd')">CVD</th>
+        <th onclick="so('fvs')">Fut/Spot</th>
+        <th onclick="so('whale')">Whale</th>
+        <th onclick="so('liq')">Liq Risk</th>
+        <th onclick="so('score')">Score</th>
+        <th onclick="so('dir')">Direction</th>
+        <th onclick="so('conf')">Conf%</th>
+        <th>Flags</th>
+      </tr></thead>
+      <tbody id="tb"><tr><td colspan="21">
+        <div class="empty-st"><div class="ic">🔍</div>
+        <div class="mg">Click "Scan Now" to start</div>
+        <div class="sb2">⚠ Must be opened as a local HTML file in your browser — not inside Claude.ai</div></div>
+      </td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════
+// LOW-CAP MANIPULATION SCANNER v3 — Binance Futures Live
+// Open this file locally in Chrome/Firefox for full API access
+// ════════════════════════════════════════════════════════════
+const FAPI  = 'https://fapi.binance.com/fapi/v1';
+const FDATA = 'https://fapi.binance.com/futures/data';
+const SAPI  = 'https://api.binance.com/api/v3';
+
+// CORS proxy fallbacks — tried in order on failure
+const PROXIES = [
+  u => u,
+  u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
+  u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+  u => `https://thingproxy.freeboard.io/fetch/${u}`,
+];
+let _px = 0; // last working proxy index
+
+let scanResults=[], filteredResults=[];
+let sortKey='score', sortDir=-1;
+let activeFilter={dir:'all', alert:null};
+let countdown=3600, cdTimer=null, scanning=false;
+
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+async function apiFetch(url, ms=12000){
+  const order=[_px,...[0,1,2,3].filter(i=>i!==_px)];
+  for(const pi of order){
+    const purl = PROXIES[pi](url);
+    try{
+      const ctrl=new AbortController();
+      const t=setTimeout(()=>ctrl.abort(), ms);
+      const r=await fetch(purl,{signal:ctrl.signal});
+      clearTimeout(t);
+      if(r.status===429){await sleep(1500);continue;}
+      if(!r.ok) continue;
+      const d=await r.json();
+      if(d){_px=pi; return d;}
+    }catch(e){ /* try next */ }
+  }
+  return null;
+}
+
+const fget  = p => apiFetch(FAPI+p);
+const fdget = p => apiFetch(FDATA+p);
+const sget  = p => apiFetch(SAPI+p);
+
+function oiPct(hist,a,b){
+  if(!hist||hist.length<2)return null;
+  const va=parseFloat(hist[a]?.sumOpenInterestValue||hist[a]?.sumOpenInterest||0);
+  const vb=parseFloat(hist[b]?.sumOpenInterestValue||hist[b]?.sumOpenInterest||0);
+  return va>0?((vb-va)/va)*100:null;
+}
+
+function cvdFromAgg(trades){
+  if(!trades||!trades.length)return null;
+  const N=10,bsz=Math.ceil(trades.length/N);
+  let cum=0;const s=[];
+  for(let b=0;b<N;b++){
+    const sl=trades.slice(b*bsz,(b+1)*bsz);
+    let d=0;for(const t of sl)d+=t.m?-parseFloat(t.q):parseFloat(t.q);
+    cum+=d;s.push(cum);
+  }
+  const v=s[s.length-1],pv=s[s.length-2]||0;
+  return{v,rising:v>0&&v>pv,falling:v<0&&v<pv};
+}
+
+async function analyzeOne(sym, futT, spotT){
+  const price=parseFloat(futT.lastPrice||0);
+  if(!price)return null;
+  const oi=parseFloat(futT.openInterest||0)*price;
+  const futVol=parseFloat(futT.quoteVolume||0);
+  const spotVol=spotT?parseFloat(spotT.quoteVolume||0):0;
+
+  const [fundD,lsD,oi5mH,oi15mH,oi1hH,oi1dH,kl7d,futAgg,spotAgg]=await Promise.all([
+    fget(`/premiumIndex?symbol=${sym}`),
+    fdget(`/globalLongShortAccountRatio?symbol=${sym}&period=1h&limit=1`),
+    fdget(`/openInterestHist?symbol=${sym}&period=5m&limit=12`),
+    fdget(`/openInterestHist?symbol=${sym}&period=15m&limit=8`),
+    fdget(`/openInterestHist?symbol=${sym}&period=1h&limit=8`),
+    fdget(`/openInterestHist?symbol=${sym}&period=1d&limit=16`),
+    fget(`/klines?symbol=${sym}&interval=1d&limit=16`),
+    fget(`/aggTrades?symbol=${sym}&limit=400`),
+    sget(`/aggTrades?symbol=${sym}&limit=400`),
+  ]);
+
+  const funding = fundD?parseFloat(fundD.lastFundingRate||0)*100:null;
+  const ls      = lsD&&lsD.length?parseFloat(lsD[0].longShortRatio):null;
+
+  const n5=oi5mH?.length||0, n15=oi15mH?.length||0;
+  const n1h=oi1hH?.length||0, n1d=oi1dH?.length||0;
+
+  const oi5m  = oiPct(oi5mH,  n5-2,  n5-1);
+  const oi15m = oiPct(oi15mH, n15-2, n15-1);
+  const oi1h  = oiPct(oi1hH,  n1h-2, n1h-1);
+  const oi7d  = n1d>=8  ? oiPct(oi1dH, n1d-8,  n1d-1):null;
+  const oi14d = n1d>=15 ? oiPct(oi1dH, n1d-15, n1d-1):null;
+
+  let px7d=null,px14d=null;
+  if(kl7d&&kl7d.length>=8){
+    const cp=price;
+    const p7=parseFloat(kl7d[kl7d.length-8]?.[4]||0);
+    const p14=parseFloat(kl7d[kl7d.length-15]?.[4]||0);
+    if(p7)  px7d =((cp-p7)/p7)*100;
+    if(p14) px14d=((cp-p14)/p14)*100;
+  }
+
+  const futCVD  = cvdFromAgg(futAgg);
+  const spotCVD = cvdFromAgg(spotAgg);
+  const px24h   = parseFloat(futT.priceChangePercent||0);
+
+  // MCAP rough proxy (OI*4 assuming ~25% OI/MCAP ratio for low caps)
+  const mcap=oi*4;
+  const oiMcap=mcap>0?(oi/mcap)*100:25; // default 25% if unknown
+  const fvs=spotVol>0?futVol/spotVol:null;
+
+  // ── SCORE ──
+  let score=0;
+  const flags=[];
+
+  // 1. OI/MCAP (20%)
+  if(oiMcap>60){score+=20;flags.push({t:'OI EXTREME',c:'flq'});}
+  else if(oiMcap>40){score+=14;flags.push({t:'OI DANGER',c:'ffu'});}
+  else if(oiMcap>20){score+=7;flags.push({t:'OI ELEVATED',c:'foi'});}
+
+  // 2. OI Expansion (15%)
+  let ex=0;
+  if(oi5m!==null&&oi5m>5){ex=Math.max(ex,7);flags.push({t:`OI5m+${oi5m.toFixed(1)}%`,c:'foi'});}
+  if(oi15m!==null&&oi15m>10){ex=Math.max(ex,10);flags.push({t:'OI15m+',c:'foi'});}
+  if(oi1h!==null&&oi1h>15){ex=Math.max(ex,15);flags.push({t:'OI1h+',c:'foi'});}
+  score+=ex;
+
+  // 3. OI/Price Divergence (15%)
+  if(oi5m!==null&&Math.abs(oi5m)>3){
+    if(oi5m>3&&Math.abs(px24h)<2){score+=12;flags.push({t:'OI↑PX flat',c:'fac'});}
+    else if(oi5m>3&&px24h>2){score+=10;flags.push({t:'OI+PX↑',c:'ffu'});}
+    else if(oi5m<-3&&px24h>1){score+=10;flags.push({t:'OI↓PX↑',c:'flq'});}
+  }
+
+  // 4. Futures>Spot Volume (10%)
+  if(fvs!==null&&fvs>2){score+=10;flags.push({t:'Fut>2xSpot',c:'flq'});}
+  else if(fvs!==null&&fvs>1.5){score+=5;}
+
+  // 5. Funding (10%)
+  if(funding!==null){
+    if(Math.abs(funding)>0.05){score+=10;flags.push({t:'FUND EXT',c:'ffu'});}
+    else if(Math.abs(funding)>0.03){score+=6;flags.push({t:'FUND HI',c:'ffu'});}
+    else if(Math.abs(funding)<0.01){score+=3;}
+  }
+
+  // 6. L/S Ratio (10%)
+  if(ls!==null){
+    if(ls>2){score+=10;flags.push({t:'LONG TRAP',c:'flq'});}
+    else if(ls<0.5){score+=10;flags.push({t:'SHORT TRAP',c:'fac'});}
+    else if(ls>1.5||ls<0.7){score+=5;}
+  }
+
+  // 7. CVD (5%)
+  if(futCVD){
+    if(futCVD.rising&&Math.abs(px24h)<2){score+=5;flags.push({t:'CVD↑PX flat',c:'fcvd'});}
+    else if(futCVD.falling&&Math.abs(px24h)<2){score+=5;flags.push({t:'CVD↓PX flat',c:'fcvd'});}
+  }
+
+  // 8. 7D Accumulation (10%)
+  if(oi7d!==null&&px7d!==null){
+    if(oi7d>40&&Math.abs(px7d)<10){score+=10;flags.push({t:'7D ACCUM',c:'fac'});}
+    else if(oi7d<-20&&px7d>-5){score+=8;flags.push({t:'7D DIST',c:'flq'});}
+    else if(oi7d>20){score+=5;}
+  }
+
+  // 9. 14D Accumulation (10%)
+  if(oi14d!==null&&px14d!==null){
+    if(oi14d>80&&Math.abs(px14d)<20){score+=10;flags.push({t:'14D ACCUM',c:'fac'});}
+    else if(oi14d>40){score+=5;}
+  }
+
+  score=Math.min(100,Math.round(score));
+
+  // ── DIRECTION ──
+  let dir='NEUTRAL', conf=40;
+  if(ls!==null&&ls>2&&funding!==null&&funding>0.03&&oiMcap>25){
+    dir='LONG_SQUEEZE';conf=Math.min(95,55+ls*4+Math.abs(funding)*80);
+  }else if(ls!==null&&ls<0.5&&funding!==null&&funding<-0.03&&oiMcap>25){
+    dir='SHORT_SQUEEZE';conf=Math.min(95,55+(1/(ls||0.1))*5+Math.abs(funding)*80);
+  }else if(oi7d!==null&&oi7d>30&&px7d!==null&&Math.abs(px7d)<15&&(futCVD?.rising||spotCVD?.rising)&&(funding===null||Math.abs(funding)<0.02)){
+    dir='ACCUMULATION';conf=Math.min(90,45+oi7d/2);
+  }else if(oi7d!==null&&oi7d>20&&px7d!==null&&px7d>15&&fvs!==null&&fvs>1.5){
+    dir='DISTRIBUTION';conf=Math.min(85,45+px7d);
+  }else if(score>=70){dir='NEUTRAL';conf=50;}
+  conf=Math.round(conf);
+
+  // ── WHALE SCORE ──
+  let whale=0;
+  if(oi5m!==null&&oi5m>2)whale+=25;
+  if(funding!==null&&Math.abs(funding)<0.015)whale+=20;
+  if(futCVD?.rising)whale+=25;
+  if(spotCVD?.rising)whale+=15;
+  if(oi7d!==null&&oi7d>20&&px7d!==null&&Math.abs(px7d)<15)whale+=15;
+  whale=Math.min(100,whale);
+
+  // ── LIQ RISK ──
+  let liq=0;
+  if(oiMcap>40)liq+=30;else if(oiMcap>20)liq+=15;
+  if(ls!==null&&(ls>2||ls<0.5))liq+=25;
+  if(funding!==null&&Math.abs(funding)>0.05)liq+=25;
+  if(spotVol<futVol*0.3)liq+=20;
+  liq=Math.min(100,liq);
+
+  // ── SPECIAL ALERTS ──
+  const alerts=[];
+  if(oiMcap>35&&oi5m!==null&&oi5m>5&&Math.abs(px24h)<2&&funding!==null&&Math.abs(funding)<0.01&&oi7d!==null&&oi7d>30)
+    alerts.push('hidden_accum');
+  if(px7d!==null&&px7d>20&&oi7d!==null&&oi7d>60&&funding!==null&&funding>0.05&&ls!==null&&ls>2)
+    alerts.push('long_trap');
+  if(px7d!==null&&px7d<-15&&oi7d!==null&&oi7d>50&&funding!==null&&funding<-0.05&&ls!==null&&ls<0.5)
+    alerts.push('short_trap');
+
+  return{sym,price,mcap,oi,oiMcap,oi5m,oi15m,oi1h,oi7d,oi14d,px7d,px14d,px24h,
+    funding,ls,fvs,futCVD,spotCVD,cvdT:futCVD?.rising?'↑':futCVD?.falling?'↓':'—',
+    futVol,spotVol,whale,liq,score,dir,conf,flags,alerts};
+}
+
+async function scan(){
+  if(scanning)return;
+  scanning=true;
+  const btn=document.getElementById('scanBtn');
+  btn.disabled=true;btn.classList.add('spin');
+  prog('Connecting to Binance...', 2);
+  document.getElementById('connBanner').classList.remove('show');
+
+  try{
+    const fut=await apiFetch(`${FAPI}/ticker/24hr`,18000);
+    if(!fut){
+      document.getElementById('connBanner').classList.add('show');
+      throw new Error('Cannot connect to Binance API. Open this file locally in your browser.');
+    }
+    const spot=await apiFetch(`${SAPI}/ticker/24hr`,18000);
+    const spotMap=new Map((spot||[]).filter(t=>t.symbol.endsWith('USDT')).map(t=>[t.symbol,t]));
+
+    const stbl=/^(USDC|BUSD|TUSD|DAI|FDUSD|USDP)/;
+    const lev=/(UP|DOWN|BEAR|BULL)USDT$/;
+    const cands=fut.filter(t=>
+      t.symbol.endsWith('USDT')&&
+      !stbl.test(t.symbol)&&!lev.test(t.symbol)&&
+      parseFloat(t.openInterest||0)*parseFloat(t.lastPrice||0)>300000&&
+      parseFloat(t.openInterest||0)*parseFloat(t.lastPrice||0)<60e6
+    ).sort((a,b)=>parseFloat(b.quoteVolume)-parseFloat(a.quoteVolume));
+
+    prog(`${cands.length} low-cap futures found. Analyzing...`, 8);
+
+    const list=cands.slice(0,80), results=[], BATCH=5;
+    for(let i=0;i<list.length;i+=BATCH){
+      const batch=list.slice(i,i+BATCH);
+      const br=await Promise.all(batch.map(t=>analyzeOne(t.symbol,t,spotMap.get(t.symbol)||null)));
+      results.push(...br.filter(Boolean));
+      const pct=8+Math.round((i+BATCH)/list.length*85);
+      const high=results.filter(r=>r.score>=75).length;
+      prog(`Analyzed ${Math.min(i+BATCH,list.length)}/${list.length} — ${high} high-probability setups`,pct);
+      await sleep(120);
+    }
+
+    scanResults=results.filter(r=>r.score>=75).sort((a,b)=>b.score-a.score);
+    updateStats(results);
+    renderBanners(results);
+    renderTable();
+    document.getElementById('tsv').textContent=new Date().toLocaleTimeString();
+    countdown=3600;
+    toast(`✅ Scan done — ${scanResults.length} setups with score ≥75`);
+  }catch(e){
+    console.error(e);
+    toast('❌ '+e.message);
+  }finally{
+    hideP();
+    btn.disabled=false;btn.classList.remove('spin');
+    scanning=false;
+  }
+}
+
+function updateStats(all){
+  const high=all.filter(r=>r.score>=75);
+  document.getElementById('stSc').textContent=all.length;
+  document.getElementById('stH').textContent=high.length;
+  document.getElementById('stLS').textContent=high.filter(r=>r.dir==='LONG_SQUEEZE').length;
+  document.getElementById('stSS').textContent=high.filter(r=>r.dir==='SHORT_SQUEEZE').length;
+  document.getElementById('stAC').textContent=high.filter(r=>r.dir==='ACCUMULATION').length;
+  document.getElementById('stDI').textContent=high.filter(r=>r.dir==='DISTRIBUTION').length;
+  document.getElementById('stHA').textContent=all.filter(r=>r.alerts.includes('hidden_accum')).length;
+}
+
+function renderBanners(all){
+  const ha=all.filter(r=>r.alerts.includes('hidden_accum'));
+  const lt=all.filter(r=>r.alerts.includes('long_trap'));
+  const st=all.filter(r=>r.alerts.includes('short_trap'));
+  const html=[];
+  if(ha.length)html.push(`<div class="ab ab-ha"><div class="ab-ttl">💎 Hidden Accumulation Alert</div><div class="ab-syms">${ha.map(r=>r.sym.replace('USDT','')).join(' · ')} — OI expanding silently, price flat, neutral funding → +20% potential</div></div>`);
+  if(lt.length)html.push(`<div class="ab ab-lt"><div class="ab-ttl">⚠ Long Crowd Trapped</div><div class="ab-syms">${lt.map(r=>r.sym.replace('USDT','')).join(' · ')} — Price+20%/7D · OI+60%/7D · Funding>+0.05 → Liquidation cascade incoming</div></div>`);
+  if(st.length)html.push(`<div class="ab ab-ss"><div class="ab-ttl">⚡ Violent Short Squeeze Setup</div><div class="ab-syms">${st.map(r=>r.sym.replace('USDT','')).join(' · ')} — Price-15%/7D · OI+50%/7D · Funding<-0.05 · LS<0.5 → Squeeze imminent</div></div>`);
+  document.getElementById('aw').innerHTML=html.join('');
+}
+
+const fp=(p)=>{
+  if(!p&&p!==0)return'—';
+  if(p>=1000)return'$'+p.toLocaleString('en',{maximumFractionDigits:0});
+  if(p>=1)return'$'+p.toFixed(4);
+  if(p>=0.01)return'$'+p.toFixed(5);
+  return'$'+p.toFixed(8);
+};
+const fc=(v)=>{if(!v&&v!==0)return'—';if(v>=1e9)return(v/1e9).toFixed(1)+'B';if(v>=1e6)return(v/1e6).toFixed(1)+'M';if(v>=1e3)return(v/1e3).toFixed(0)+'K';return v.toFixed(0);};
+const fp2=(v,d=2)=>v===null||v===undefined?'—':(v>=0?'+':'')+v.toFixed(d)+'%';
+const pc=(v)=>v===null?'nu':v>0?'up':'dn';
+
+function dirBadge(d){
+  const m={LONG_SQUEEZE:'🔴 LONG SQ',SHORT_SQUEEZE:'🟢 SHORT SQ',ACCUMULATION:'🔵 ACCUM',DISTRIBUTION:'🟠 DISTRIB',NEUTRAL:'⚪ NEUTRAL'};
+  const c={LONG_SQUEEZE:'dls',SHORT_SQUEEZE:'dss',ACCUMULATION:'dac',DISTRIBUTION:'ddi',NEUTRAL:'dne'};
+  return`<span class="db ${c[d]||'dne'}">${m[d]||d}</span>`;
+}
+function oiLabel(r){
+  if(r>60)return{l:'EXTREME',c:'oe'};if(r>40)return{l:'DANGER',c:'od'};
+  if(r>20)return{l:'ELEVATED',c:'oel'};return{l:'NORMAL',c:'on'};
+}
+function sbar(s){
+  const c=s>=75?'sfh':s>=50?'sfm':'sfl';
+  const col=s>=75?'var(--rd)':s>=50?'var(--yw)':'var(--gr)';
+  return`<div class="sb-w"><div class="sb"><div class="sf ${c}" style="width:${s}%"></div></div><span style="font-weight:700;color:${col}">${s}</span></div>`;
+}
+
+function renderTable(){
+  const search=(document.getElementById('si').value||'').toUpperCase();
+  let rows=[...scanResults];
+  if(activeFilter.dir&&activeFilter.dir!=='all')rows=rows.filter(r=>r.dir===activeFilter.dir);
+  if(activeFilter.alert)rows=rows.filter(r=>r.alerts.includes(activeFilter.alert));
+  if(search)rows=rows.filter(r=>r.sym.includes(search));
+  rows.sort((a,b)=>{
+    let av=a[sortKey],bv=b[sortKey];
+    if(av===null||av===undefined)av=-Infinity;
+    if(bv===null||bv===undefined)bv=-Infinity;
+    if(typeof av==='string')return sortDir*av.localeCompare(bv);
+    return sortDir*(bv-av);
+  });
+  filteredResults=rows;
+  const tb=document.getElementById('tb');
+  if(!rows.length){
+    tb.innerHTML=`<tr><td colspan="21"><div class="empty-st"><div class="ic">${scanResults.length?'🔍':'📡'}</div><div class="mg">${scanResults.length?'No results match filter':'Click "Scan Now" — open locally in browser'}</div></div></td></tr>`;
+    return;
+  }
+  tb.innerHTML=rows.map((r,i)=>{
+    const s=r.sym.replace('USDT','');
+    const ol=oiLabel(r.oiMcap);
+    const fc2=r.funding===null?'fne':r.funding>0.01?'fp':r.funding<-0.01?'fn':'fne';
+    const lc=r.ls===null?'nu':r.ls>2?'fp':r.ls<0.5?'fn':'nu';
+    const wc=r.whale>=60?'up':r.whale>=30?'nu':'dn';
+    const cc=r.conf>=75?'var(--gr)':r.conf>=50?'var(--yw)':'var(--mu)';
+    return`<tr>
+      <td style="color:var(--dm)">${i+1}</td>
+      <td class="sym-col" onclick="openDP('${r.sym}')">${s}</td>
+      <td>${fp(r.price)}</td>
+      <td>${fc(r.oi)}</td>
+      <td><span class="ob ${ol.c}">${ol.l}</span></td>
+      <td class="${pc(r.oi5m)}">${fp2(r.oi5m)}</td>
+      <td class="${pc(r.oi15m)}">${fp2(r.oi15m)}</td>
+      <td class="${pc(r.oi1h)}">${fp2(r.oi1h)}</td>
+      <td class="${pc(r.oi7d)}">${fp2(r.oi7d)}</td>
+      <td class="${pc(r.oi14d)}">${fp2(r.oi14d)}</td>
+      <td class="${pc(r.px7d)}">${fp2(r.px7d)}</td>
+      <td class="${fc2}">${r.funding===null?'—':(r.funding>0?'+':'')+r.funding.toFixed(4)+'%'}</td>
+      <td class="${lc}">${r.ls===null?'—':r.ls.toFixed(2)}</td>
+      <td style="color:${r.cvdT==='↑'?'var(--gr)':r.cvdT==='↓'?'var(--rd)':'var(--mu)'}">${r.cvdT}</td>
+      <td>${r.fvs===null?'—':r.fvs.toFixed(2)+'x'}</td>
+      <td class="${wc}" style="font-weight:700">${r.whale}</td>
+      <td style="color:${r.liq>=70?'var(--rd)':r.liq>=40?'var(--yw)':'var(--mu)'};">${r.liq}</td>
+      <td>${sbar(r.score)}</td>
+      <td>${dirBadge(r.dir)}</td>
+      <td style="font-weight:700;color:${cc}">${r.conf}%</td>
+      <td><div class="fr">${r.flags.slice(0,4).map(f=>`<span class="fl2 ${f.c}">${f.t}</span>`).join('')}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+function openDP(sym){
+  const r=filteredResults.find(x=>x.sym===sym)||scanResults.find(x=>x.sym===sym);
+  if(!r)return;
+  const s=r.sym.replace('USDT','');
+  const ol=oiLabel(r.oiMcap);
+  document.getElementById('dpContent').innerHTML=`
+    <div style="font-size:20px;font-weight:700;margin-bottom:4px">${s}/USDT</div>
+    <div style="font-size:12px;color:var(--mu);margin-bottom:16px">${dirBadge(r.dir)} &nbsp; Score: <b style="color:${r.score>=75?'var(--rd)':'var(--yw)'}">${r.score}/100</b> &nbsp; Conf: <b>${r.conf}%</b></div>
+    <div class="dps"><div class="dpt">Price & OI</div>
+      <div class="dpr"><span class="dpl">Price</span><span class="dpv">${fp(r.price)}</span></div>
+      <div class="dpr"><span class="dpl">Open Interest</span><span class="dpv">${fc(r.oi)}</span></div>
+      <div class="dpr"><span class="dpl">OI/MCAP</span><span class="dpv"><span class="ob ${ol.c}">${ol.l}</span></span></div>
+      <div class="dpr"><span class="dpl">Fut Vol 24h</span><span class="dpv">${fc(r.futVol)}</span></div>
+      <div class="dpr"><span class="dpl">Spot Vol 24h</span><span class="dpv">${fc(r.spotVol)}</span></div>
+      <div class="dpr"><span class="dpl">Fut/Spot Ratio</span><span class="dpv" style="color:${r.fvs>2?'var(--rd)':'var(--tx)'}">${r.fvs===null?'—':r.fvs.toFixed(2)+'x'}</span></div>
+    </div>
+    <div class="dps"><div class="dpt">OI Expansion</div>
+      <div class="dpr"><span class="dpl">OI 5m</span><span class="dpv ${pc(r.oi5m)}">${fp2(r.oi5m)}</span></div>
+      <div class="dpr"><span class="dpl">OI 15m</span><span class="dpv ${pc(r.oi15m)}">${fp2(r.oi15m)}</span></div>
+      <div class="dpr"><span class="dpl">OI 1h</span><span class="dpv ${pc(r.oi1h)}">${fp2(r.oi1h)}</span></div>
+      <div class="dpr"><span class="dpl">OI 7D</span><span class="dpv ${pc(r.oi7d)}">${fp2(r.oi7d)}</span></div>
+      <div class="dpr"><span class="dpl">OI 14D</span><span class="dpv ${pc(r.oi14d)}">${fp2(r.oi14d)}</span></div>
+      <div class="dpr"><span class="dpl">Price 7D</span><span class="dpv ${pc(r.px7d)}">${fp2(r.px7d)}</span></div>
+      <div class="dpr"><span class="dpl">Price 14D</span><span class="dpv ${pc(r.px14d)}">${fp2(r.px14d)}</span></div>
+    </div>
+    <div class="dps"><div class="dpt">Order Flow</div>
+      <div class="dpr"><span class="dpl">Funding</span><span class="dpv" style="color:${r.funding>0.01?'var(--rd)':r.funding<-0.01?'var(--gr)':'var(--mu)'}">${r.funding===null?'—':(r.funding>0?'+':'')+r.funding.toFixed(4)+'%'}</span></div>
+      <div class="dpr"><span class="dpl">L/S Ratio</span><span class="dpv" style="color:${r.ls>2?'var(--rd)':r.ls<0.5?'var(--gr)':'var(--mu)'}">${r.ls===null?'—':r.ls.toFixed(3)}</span></div>
+      <div class="dpr"><span class="dpl">Futures CVD</span><span class="dpv" style="color:${r.futCVD?.rising?'var(--gr)':r.futCVD?.falling?'var(--rd)':'var(--mu)'}">${r.cvdT==='↑'?'Rising ↑':r.cvdT==='↓'?'Falling ↓':'Flat —'}</span></div>
+      <div class="dpr"><span class="dpl">Spot CVD</span><span class="dpv" style="color:${r.spotCVD?.rising?'var(--gr)':r.spotCVD?.falling?'var(--rd)':'var(--mu)'}">${r.spotCVD?.rising?'Rising ↑':r.spotCVD?.falling?'Falling ↓':'—'}</span></div>
+    </div>
+    <div class="dps"><div class="dpt">Risk Scores</div>
+      <div class="dpr"><span class="dpl">Whale Score</span><span class="dpv" style="color:${r.whale>=60?'var(--gr)':r.whale>=30?'var(--yw)':'var(--rd)'}">${r.whale}/100</span></div>
+      <div class="dpr"><span class="dpl">Liquidation Risk</span><span class="dpv" style="color:${r.liq>=70?'var(--rd)':r.liq>=40?'var(--yw)':'var(--gr)'}">${r.liq}/100</span></div>
+    </div>
+    ${r.alerts.length?`<div class="dps"><div class="dpt">Alerts</div>${r.alerts.map(a=>`<div class="dpfl">${a==='hidden_accum'?'💎 Hidden Accumulation: OI expanding silently, price flat, neutral funding':a==='long_trap'?'⚠ Long Crowd Trapped: Long liquidation cascade expected':a==='short_trap'?'⚡ Violent Short Squeeze Setup imminent':a}</div>`).join('')}</div>`:''}
+    <div class="dps"><div class="dpt">Active Flags</div><div class="fr" style="flex-direction:column;gap:4px">${r.flags.map(f=>`<span class="fl2 ${f.c}" style="font-size:10px;padding:3px 8px">${f.t}</span>`).join('')||'<span style="color:var(--dm);font-size:11px">None</span>'}</div></div>`;
+  document.getElementById('dp').classList.add('show');
+}
+function closeDP(){document.getElementById('dp').classList.remove('show');}
+
+let _afGroup=null;
+function filt(grp,val,btn){
+  if(grp==='dir'){
+    document.querySelectorAll('.filter-bar .fb').forEach(b=>{if(!b.textContent.includes('Accum')&&!b.textContent.includes('Trap'))b.classList.remove('active');});
+    activeFilter.dir=val; btn.classList.add('active');
+  }else{
+    if(activeFilter.alert===val){activeFilter.alert=null;btn.classList.remove('active');}
+    else{
+      document.querySelectorAll('.filter-bar .fb').forEach(b=>{if(b.textContent.includes('Accum')||b.textContent.includes('Trap'))b.classList.remove('active');});
+      activeFilter.alert=val; btn.classList.add('active');
+    }
+  }
+  renderTable();
+}
+function so(k){
+  if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=-1;}
+  renderTable();
+}
+function prog(m,p){
+  document.getElementById('pw').classList.add('show');
+  document.getElementById('pm').textContent=m;
+  document.getElementById('pf').style.width=p+'%';
+}
+function hideP(){document.getElementById('pw').classList.remove('show');}
+function toast(m){
+  document.getElementById('toastMsg').textContent=m;
+  const t=document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),4500);
+}
+function manualScan(){countdown=3600;scan();}
+function retryConn(){document.getElementById('connBanner').classList.remove('show');scan();}
+
+function startTimer(){
+  cdTimer=setInterval(()=>{
+    countdown--;
+    if(countdown<=0){countdown=3600;scan();}
+    const m=Math.floor(countdown/60),s=countdown%60;
+    document.getElementById('tv').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  },1000);
+}
+
+startTimer();
+setTimeout(()=>scan(),500);
+</script>
+</body>
+</html>
